@@ -1,0 +1,22 @@
+name: trabajador
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+concurrency:
+  group: trabajador
+  cancel-in-progress: false
+jobs:
+  trabajar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: correr trabajador
+        env:
+          ROUTER_KEY: ${{ secrets.WORKER_KEY }}
+          EXEC_URL: https://enrutador.enrutador-john.workers.dev/v1/chat/completions
+          EXEC_KEY: ${{ secrets.CLIENT_KEY }}
+          EXEC_MODEL: auto
+          WORKER_NAME: gh-${{ github.run_id }}
+        run: timeout 20700 python3 worker.py || true
