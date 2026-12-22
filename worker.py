@@ -49,7 +49,7 @@ EXEC_KEY = os.environ.get("EXEC_KEY", "")
 
 def post(url, payload, key, timeout=TIMEOUT):
     datos = json.dumps(payload).encode("utf-8")
-    cab = {"content-type": "application/json"}
+    cab = {"content-type": "application/json", "user-agent": "enrutador-worker/1.0"}
     if key:
         cab["authorization"] = "Bearer " + key
     req = urllib.request.Request(url, data=datos, headers=cab, method="POST")
