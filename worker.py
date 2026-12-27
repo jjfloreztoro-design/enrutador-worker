@@ -27,7 +27,8 @@ BASE = os.environ.get("ROUTER_URL", "https://enrutador.enrutador-john.workers.de
 NAME = os.environ.get("WORKER_NAME") or socket.gethostname()
 EXEC_URL = os.environ.get("EXEC_URL", "http://localhost:11434/v1/chat/completions")
 EXEC_MODEL = os.environ.get("EXEC_MODEL", "llama3.1")
-IDLE = float(os.environ.get("IDLE_SECONDS", "5"))
+IDLE = float(os.environ.get("IDLE_SECONDS", "5"))  # primera espera, cuando llega trabajo
+IDLE_MAX = float(os.environ.get("IDLE_MAX_SECONDS", "60"))  # techo de la espera creciente
 TIMEOUT = float(os.environ.get("TIMEOUT_SECONDS", "180"))
 
 
@@ -74,6 +75,7 @@ def cuerpo_de_tarea(job):
 def main():
     print("trabajador " + NAME + " conectado a " + BASE, flush=True)
     print("ejecuta con " + EXEC_URL + " (modelo " + EXEC_MODEL + ")", flush=True)
+    espera = IDLE
     while True:
         try:
             job = post(BASE + "/v1/worker/claim", {"worker": NAME}, KEY, 60)
@@ -83,8 +85,13 @@ def main():
             continue
 
         if not job or not job.get("id"):
-            time.sleep(IDLE)
+            # Espera creciente cuando no hay trabajo: 5 s, 10, 20, 40 y 60 de tope.
+            # Cada petición a la cola cuesta filas leídas en Durable Objects, y con
+            # 5 s fijos el trabajador gastaba ~13.000 al día. Así gasta ~1.100.
+            time.sleep(espera)
+            espera = min(espera * 2, IDLE_MAX)
             continue
+        espera = IDLE  # llegó trabajo: vuelve a preguntar rápido
 
         jid = job["id"]
         print("tarea " + jid + " tomada", flush=True)
